@@ -12,9 +12,9 @@ from typing_extensions import override
 
 # Every openai release accepts httpx clients, but openai 3 no longer installs httpx.
 # openai < 2.47 rejects httpx2 clients, so prefer httpx when it is installed.
-# httpx2 has the same API, so type checkers only see httpx.
+# httpx has the same API, so type checkers only see httpx2.
 if TYPE_CHECKING:
-    from httpx import AsyncClient, Auth, Client, Request, Response
+    from httpx2 import AsyncClient, Auth, Client, Request, Response
 else:
     try:
         from httpx import AsyncClient, Auth, Client, Request, Response
@@ -465,8 +465,6 @@ def _resolve_base_url(
     return f"{host}/serving-endpoints"
 
 
-# openai 3 types `http_client` as httpx2 but also accepts httpx clients at runtime, so callers
-# suppress invalid-argument-type when passing them.
 def _get_authorized_http_client(
     workspace_client: WorkspaceClient, follow_redirects: bool = True
 ) -> Client:
@@ -630,7 +628,7 @@ class DatabricksResponses(Responses):
             self._app_clients_cache[app_name] = OpenAI(
                 base_url=app_url,
                 api_key=_get_openai_api_key(),
-                http_client=_get_authorized_http_client(self._workspace_client),  # ty: ignore[invalid-argument-type]
+                http_client=_get_authorized_http_client(self._workspace_client),
             )
         return self._app_clients_cache[app_name]
 
@@ -738,7 +736,7 @@ class DatabricksOpenAI(OpenAI):
         super().__init__(
             base_url=target_base_url,
             api_key=_get_openai_api_key(),
-            http_client=_get_authorized_http_client(workspace_client, follow_redirects),  # ty: ignore[invalid-argument-type]
+            http_client=_get_authorized_http_client(workspace_client, follow_redirects),
             **kwargs,
         )
 
@@ -796,7 +794,7 @@ class AsyncDatabricksResponses(AsyncResponses):
             self._app_clients_cache[app_name] = AsyncOpenAI(
                 base_url=app_url,
                 api_key=_get_openai_api_key(),
-                http_client=_get_authorized_async_http_client(self._workspace_client),  # ty: ignore[invalid-argument-type]
+                http_client=_get_authorized_async_http_client(self._workspace_client),
             )
         return self._app_clients_cache[app_name]
 
@@ -904,7 +902,7 @@ class AsyncDatabricksOpenAI(AsyncOpenAI):
         super().__init__(
             base_url=target_base_url,
             api_key=_get_openai_api_key(),
-            http_client=_get_authorized_async_http_client(workspace_client, follow_redirects),  # ty: ignore[invalid-argument-type]
+            http_client=_get_authorized_async_http_client(workspace_client, follow_redirects),
             **kwargs,
         )
 

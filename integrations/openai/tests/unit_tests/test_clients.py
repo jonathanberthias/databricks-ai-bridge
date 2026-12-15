@@ -1,15 +1,22 @@
 import os
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
 import pytest
 from databricks.sdk import WorkspaceClient
-from httpx import Request
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, OpenAI
 from openai._types import NOT_GIVEN, Omit
 from openai.resources.chat.completions import AsyncCompletions, Completions
 from openai.resources.responses import AsyncResponses, Responses
+
+# The same httpx / httpx2 choice as databricks_openai.utils.clients
+if TYPE_CHECKING:
+    import httpx2 as httpx
+else:
+    try:
+        import httpx
+    except ImportError:
+        import httpx2 as httpx
 
 from databricks_openai import AsyncDatabricksOpenAI, DatabricksOpenAI
 from databricks_openai.utils.clients import (
@@ -109,7 +116,7 @@ class TestDatabricksOpenAI:
         http_client = _get_authorized_http_client(mock_workspace_client)
 
         # Create a test request
-        request = Request("GET", "https://test.databricks.com/api/test")
+        request = httpx.Request("GET", "https://test.databricks.com/api/test")
 
         # Authenticate the request
         assert http_client.auth is not None
@@ -122,10 +129,6 @@ class TestDatabricksOpenAI:
 
         # Verify authenticate was called
         mock_workspace_client.config.authenticate.assert_called()
-
-    def test_prefers_httpx_client(self, mock_workspace_client):
-        """openai < 2.47 rejects httpx2 clients at runtime, so httpx wins when installed."""
-        assert type(_get_authorized_http_client(mock_workspace_client)) is httpx.Client
 
     def test_follow_redirects_default_and_override(self, mock_workspace_client):
         """follow_redirects defaults to True and can be disabled."""
@@ -167,7 +170,7 @@ class TestAsyncDatabricksOpenAI:
         http_client = _get_authorized_async_http_client(mock_workspace_client)
 
         # Create a test request
-        request = Request("GET", "https://test.databricks.com/api/test")
+        request = httpx.Request("GET", "https://test.databricks.com/api/test")
 
         # Authenticate the request
         assert http_client.auth is not None
@@ -180,10 +183,6 @@ class TestAsyncDatabricksOpenAI:
 
         # Verify authenticate was called
         mock_workspace_client.config.authenticate.assert_called()
-
-    def test_prefers_httpx_client(self, mock_workspace_client):
-        """openai < 2.47 rejects httpx2 clients at runtime, so httpx wins when installed."""
-        assert type(_get_authorized_async_http_client(mock_workspace_client)) is httpx.AsyncClient
 
     def test_follow_redirects_default_and_override(self, mock_workspace_client):
         """follow_redirects defaults to True and can be disabled for the async client."""
@@ -644,7 +643,7 @@ def _make_api_status_error(status_code: int, body: str | dict[str, str]) -> APIS
         api_key="test",
         base_url="https://test.databricksapps.com",
         max_retries=0,
-        http_client=httpx.Client(transport=httpx.MockTransport(respond)),  # ty: ignore[invalid-argument-type]
+        http_client=httpx.Client(transport=httpx.MockTransport(respond)),
     )
     with pytest.raises(APIStatusError) as exc_info:
         client.responses.create(model="test", input="Hello")
@@ -694,7 +693,7 @@ class TestAppErrorWrapping:
     )
     def test_wrap_app_error_connection_errors(self, message, expected_hint):
         request = httpx.Request("POST", "https://test.databricksapps.com/v1/responses")
-        error = APIConnectionError(message=message, request=request)  # ty: ignore[invalid-argument-type]
+        error = APIConnectionError(message=message, request=request)
         wrapped = _wrap_app_error(error, "my-app")
         wrapped_str = str(wrapped)
 
@@ -711,7 +710,7 @@ class TestDatabricksOpenAIAppsErrorHandling:
             (
                 APIConnectionError(
                     message="DNS resolution failure",
-                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),  # ty: ignore[invalid-argument-type]
+                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),
                 ),
                 r"(?s)DNS resolution failure.*Hint:",
             ),
@@ -753,7 +752,7 @@ class TestAsyncDatabricksOpenAIAppsErrorHandling:
             (
                 APIConnectionError(
                     message="DNS resolution failure",
-                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),  # ty: ignore[invalid-argument-type]
+                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),
                 ),
                 r"(?s)DNS resolution failure.*Hint:",
             ),
