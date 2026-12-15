@@ -628,7 +628,7 @@ def _make_api_status_error(status_code: int, message: str) -> APIStatusError:
     """Helper to create an APIStatusError with a properly configured request/response."""
     request = httpx.Request("POST", "https://test.databricksapps.com/v1/responses")
     response = httpx.Response(status_code, json={"detail": message}, request=request)
-    return APIStatusError(message=message, response=response, body=None)
+    return APIStatusError(message=message, response=response, body=None)  # ty: ignore[invalid-argument-type]
 
 
 class TestAppErrorWrapping:
@@ -664,7 +664,7 @@ class TestAppErrorWrapping:
     )
     def test_wrap_app_error_connection_errors(self, message, expected_hint):
         request = httpx.Request("POST", "https://test.databricksapps.com/v1/responses")
-        error = APIConnectionError(message=message, request=request)
+        error = APIConnectionError(message=message, request=request)  # ty: ignore[invalid-argument-type]
         wrapped = _wrap_app_error(error, "my-app")
         wrapped_str = str(wrapped)
 
@@ -681,7 +681,7 @@ class TestDatabricksOpenAIAppsErrorHandling:
             (
                 APIConnectionError(
                     message="DNS resolution failure",
-                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),
+                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),  # ty: ignore[invalid-argument-type]
                 ),
                 r"(?s)DNS resolution failure.*Hint:",
             ),
@@ -721,7 +721,7 @@ class TestAsyncDatabricksOpenAIAppsErrorHandling:
             (
                 APIConnectionError(
                     message="DNS resolution failure",
-                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),
+                    request=httpx.Request("POST", "https://test.databricksapps.com/v1/responses"),  # ty: ignore[invalid-argument-type]
                 ),
                 r"(?s)DNS resolution failure.*Hint:",
             ),
