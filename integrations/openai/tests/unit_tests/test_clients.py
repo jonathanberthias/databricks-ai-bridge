@@ -624,11 +624,23 @@ class TestAppsRouting:
             )
 
 
-def _make_api_status_error(status_code: int, message: str) -> APIStatusError:
-    """Helper to create an APIStatusError with a properly configured request/response."""
-    request = httpx.Request("POST", "https://test.databricksapps.com/v1/responses")
-    response = httpx.Response(status_code, json={"detail": message}, request=request)
-    return APIStatusError(message=message, response=response, body=None)  # ty: ignore[invalid-argument-type]
+def _make_api_status_error(status_code: int, body: str | dict[str, str]) -> APIStatusError:
+    """The APIStatusError the installed openai raises for an app response with this body."""
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if isinstance(body, str):
+            return httpx.Response(status_code, text=body)
+        return httpx.Response(status_code, json=body)
+
+    client = OpenAI(
+        api_key="test",
+        base_url="https://test.databricksapps.com",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(respond)),  # ty: ignore[invalid-argument-type]
+    )
+    with pytest.raises(APIStatusError) as exc_info:
+        client.responses.create(model="test", input="Hello")
+    return exc_info.value
 
 
 class TestAppErrorWrapping:
@@ -645,7 +657,7 @@ class TestAppErrorWrapping:
         ],
     )
     def test_wrap_app_error_status_errors(self, status_code, message, expected_hints):
-        error = _make_api_status_error(status_code, message)
+        error = _make_api_status_error(status_code, {"detail": message})
         wrapped = _wrap_app_error(error, "my-app")
         wrapped_str = str(wrapped)
 
@@ -654,6 +666,16 @@ class TestAppErrorWrapping:
         for hint in expected_hints:
             assert "Hint:" in wrapped_str
             assert hint in wrapped_str
+
+    @pytest.mark.parametrize(
+        "body",
+        ["<html>DNS resolution failed</html>", {"error": "DNS resolution failed"}],
+    )
+    def test_wrap_app_error_stopped_app_from_body(self, body):
+        wrapped_str = str(_wrap_app_error(_make_api_status_error(502, body), "my-app"))
+
+        assert "DNS resolution failed" in wrapped_str
+        assert "stopped or unavailable" in wrapped_str
 
     @pytest.mark.parametrize(
         "message,expected_hint",
@@ -677,7 +699,7 @@ class TestDatabricksOpenAIAppsErrorHandling:
     @pytest.mark.parametrize(
         "error,expected_match",
         [
-            (_make_api_status_error(405, "Method Not Allowed"), r"(?s)405.*Hint:"),
+            (_make_api_status_error(405, {"detail": "Method Not Allowed"}), r"(?s)405.*Hint:"),
             (
                 APIConnectionError(
                     message="DNS resolution failure",
@@ -703,7 +725,9 @@ class TestDatabricksOpenAIAppsErrorHandling:
         client = DatabricksOpenAI(workspace_client=mock_workspace_client_with_oauth)
 
         with patch.object(
-            Responses, "create", side_effect=_make_api_status_error(500, "Internal Server Error")
+            Responses,
+            "create",
+            side_effect=_make_api_status_error(500, {"detail": "Internal Server Error"}),
         ):
             with pytest.raises(APIStatusError):
                 client.responses.create(
@@ -717,7 +741,7 @@ class TestAsyncDatabricksOpenAIAppsErrorHandling:
     @pytest.mark.parametrize(
         "error,expected_match",
         [
-            (_make_api_status_error(405, "Method Not Allowed"), r"(?s)405.*Hint:"),
+            (_make_api_status_error(405, {"detail": "Method Not Allowed"}), r"(?s)405.*Hint:"),
             (
                 APIConnectionError(
                     message="DNS resolution failure",

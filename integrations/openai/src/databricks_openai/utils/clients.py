@@ -503,7 +503,8 @@ def _wrap_app_error(e: Exception, app_name: str) -> ValueError:
     """Wrap OpenAI API errors with helpful hints for Databricks Apps."""
     if isinstance(e, APIStatusError):
         status_code = e.status_code
-        message = e.message
+        # openai 3 keeps only the body's `message` field in e.message, so read the whole body
+        message = e.message if e.body is None else str(e.body)
         if status_code == 404 or status_code == 405:
             hint = (
                 f"Hint: App '{app_name}' may not support the OpenAI Responses API. "
