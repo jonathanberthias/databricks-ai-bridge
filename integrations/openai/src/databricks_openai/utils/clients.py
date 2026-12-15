@@ -1,15 +1,25 @@
 import os
 import re
-from typing import Any, Generator, Iterable, cast
+from typing import TYPE_CHECKING, Any, Generator, Iterable, cast
 from uuid import uuid4
 
 from databricks.sdk import WorkspaceClient
-from httpx import AsyncClient, Auth, Client, Request, Response
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, AsyncStream, OpenAI, Stream
 from openai.resources.chat import AsyncChat, Chat
 from openai.resources.chat.completions import AsyncCompletions, Completions
 from openai.resources.responses import AsyncResponses, Responses
 from typing_extensions import override
+
+# Every openai release accepts httpx clients, but openai 3 no longer installs httpx.
+# openai < 2.47 rejects httpx2 clients, so prefer httpx when it is installed.
+# httpx2 has the same API, so type checkers only see httpx.
+if TYPE_CHECKING:
+    from httpx import AsyncClient, Auth, Client, Request, Response
+else:
+    try:
+        from httpx import AsyncClient, Auth, Client, Request, Response
+    except ImportError:
+        from httpx2 import AsyncClient, Auth, Client, Request, Response
 
 # Prefix for routing requests to Databricks Apps
 _APPS_ENDPOINT_PREFIX = "apps/"
@@ -455,7 +465,7 @@ def _resolve_base_url(
     return f"{host}/serving-endpoints"
 
 
-# openai 3 types `http_client` as httpx2 but accepts these httpx clients at runtime, so callers
+# openai 3 types `http_client` as httpx2 but also accepts httpx clients at runtime, so callers
 # suppress invalid-argument-type when passing them.
 def _get_authorized_http_client(
     workspace_client: WorkspaceClient, follow_redirects: bool = True
